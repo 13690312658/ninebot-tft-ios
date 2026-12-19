@@ -232,8 +232,8 @@ final class ThemeClient {
             let flags = Int(b[base + 1])
             let size = i32le(b, base + 4)
             let crc = u32le(b, base + 8)
-            let slug = boundedCString(Array(b[(base + 12)..<(base + 32)]), requireNonEmpty: false) ?? ""
-            let titleRaw = boundedCString(Array(b[(base + 32)..<(base + 64)]), requireNonEmpty: false) ?? ""
+            let slug = Self.boundedCString(Array(b[(base + 12)..<(base + 32)]), requireNonEmpty: false) ?? ""
+            let titleRaw = Self.boundedCString(Array(b[(base + 32)..<(base + 64)]), requireNonEmpty: false) ?? ""
             let title = titleRaw.isEmpty ? "slot_\(i)" : titleRaw
             slots.append(ThemeSlotInfo(slot: i, used: used, flags: flags, size: size, crc32: crc, slug: slug, title: title))
         }
