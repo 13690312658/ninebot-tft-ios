@@ -1,0 +1,54 @@
+name: NinebotTFT
+
+options:
+  bundleIdPrefix: com.zaka
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  NinebotTFT:
+    type: application
+    platform: iOS
+    sources:
+      - path: NinebotTFT
+        excludes:
+          - Info.plist
+    info:
+      path: NinebotTFT/Info.plist
+      properties:
+        CFBundleDisplayName: 九号TFT
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSBluetoothAlwaysUsageDescription: 需要蓝牙权限来扫描并连接九号电动车仪表
+        NSBluetoothPeripheralUsageDescription: 需要蓝牙权限来扫描并连接九号电动车仪表
+        NSLocalNetworkUsageDescription: 需要通过本地网络连接车机的 Wi-Fi 刷写固件和上传主题
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zaka.ninebottft
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.0"
+
+schemes:
+  NinebotTFT:
+    build:
+      targets:
+        NinebotTFT: all
+    run:
+      config: Debug
+    archive:
+      config: Release
