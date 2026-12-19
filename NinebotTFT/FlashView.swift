@@ -132,6 +132,26 @@ struct FlashView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("内置固件（已打包进 App）") {
+                    Button {
+                        loadBundled(name: "mios-tft")
+                    } label: {
+                        Label("改版 TFT 固件 mios-tft.bin（2.5.15）", systemImage: "internaldrive.fill")
+                    }
+                    .disabled(flash.running)
+
+                    Button {
+                        loadBundled(name: "Stock_TFT_2.5.15_FullAB_Rollback")
+                    } label: {
+                        Label("原厂回退包 2.5.15（应急用）", systemImage: "arrow.uturn.backward.circle.fill")
+                    }
+                    .disabled(flash.running)
+
+                    Text("不用下载、不用选文件，点一下直接加载。刷入选改版包；原厂包留着万一出问题回退。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("固件包") {
                     Button {
                         showImporter = true
@@ -235,6 +255,34 @@ struct FlashView: View {
                 }
             } message: {
                 Text("将向 \(flash.host):\(flash.portText) 写入 \(flash.firmwareName)（\(flash.firmwareSummary)）。刷机期间请勿断电。")
+            }
+        }
+    }
+
+    private func loadBundled(name: String) {
+        Task {
+            let res = await Task.detached(priority: .userInitiated) { () -> Result<(Data, String), Error> in
+                guard let url = Bundle.main.url(forResource: name, withExtension: "bin") else {
+                    return .failure(NBError("内置固件缺失: \(name).bin"))
+                }
+                do {
+                    return .success((try Data(contentsOf: url), url.lastPathComponent))
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+            switch res {
+            case .success(let (data, fileName)):
+                do {
+                    try flash.load(data: data, name: fileName)
+                    importError = nil
+                } catch {
+                    importError = "固件校验失败: \(error.localizedDescription)"
+                    nbLog("固件校验失败: \(error.localizedDescription)", isError: true)
+                }
+            case .failure(let error):
+                importError = "加载内置固件失败: \(error.localizedDescription)"
+                nbLog("加载内置固件失败: \(error.localizedDescription)", isError: true)
             }
         }
     }
