@@ -1,6 +1,57 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// 打包进 App 的内置主题包
+struct BundledTheme: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let sizeBytes: Int
+    /// Bundled/ 下的文件名（不含 .ntm）
+    let resource: String
+
+    var fileName: String { "\(resource).ntm" }
+    var sizeText: String { String(format: "%.0f KB", Double(sizeBytes) / 1024.0) }
+
+    static let all: [BundledTheme] = [
+        BundledTheme(
+            id: "eva",
+            title: "EVA 战术蜂窝",
+            subtitle: "黑蜂窝底纹 + 荧光橙绿描边，带红色氮气倒车动画",
+            sizeBytes: 440768,
+            resource: "theme_eva_system01"
+        ),
+        BundledTheme(
+            id: "bmw",
+            title: "BMW iDrive 8",
+            subtitle: "宝马 iDrive 8 风格界面",
+            sizeBytes: 950664,
+            resource: "theme_bmw_id8"
+        ),
+        BundledTheme(
+            id: "ktm",
+            title: "KTM 赛道 · 大数字",
+            subtitle: "赛道风大号车速 + 自适应功率尺带",
+            sizeBytes: 482000,
+            resource: "theme_ktm_track_big"
+        ),
+        BundledTheme(
+            id: "aemeath_record",
+            title: "鸣潮 · 爱弥斯（星海唱片）",
+            subtitle: "社区主题 v1.1.0，适配 MiOS v1.6.0（tft_2.5.15）",
+            sizeBytes: 989776,
+            resource: "theme_aemeath_record"
+        ),
+        BundledTheme(
+            id: "aemeath_armor",
+            title: "鸣潮 · 爱弥斯（隧者装甲）",
+            subtitle: "社区主题 v1.1.0，适配 MiOS v1.6.0（tft_2.5.15）",
+            sizeBytes: 1038472,
+            resource: "theme_aemeath_armor"
+        ),
+    ]
+}
+
 @MainActor
 final class ThemeModel: ObservableObject {
     @Published var host = ""
@@ -15,6 +66,7 @@ final class ThemeModel: ObservableObject {
     @Published var ntmSummary = ""
     @Published var uploadPercent = 0
     @Published var uploading = false
+    @Published var loadingPackId: String?
 
     private let client = ThemeClient()
 
@@ -60,6 +112,36 @@ final class ThemeModel: ObservableObject {
         ntmSummary = "\(parsed.title) [\(parsed.slug)] · \(data.count) B · CRC32 \(String(format: "%08X", parsed.fullCrc32))"
         errorText = nil
         nbLog("已加载主题包: \(parsed.title) (\(data.count) B)")
+    }
+
+    func loadBundled(_ pack: BundledTheme) {
+        guard !uploading, loadingPackId == nil else { return }
+        loadingPackId = pack.id
+        errorText = nil
+        let resource = pack.resource
+        let fileName = pack.fileName
+        Task { [weak self] in
+            let outcome: Result<Data, Error> = await Task.detached(priority: .userInitiated) { () -> Result<Data, Error> in
+                guard let url = Bundle.main.url(forResource: resource, withExtension: "ntm") else {
+                    return .failure(NBError("内置主题缺失: \(fileName)"))
+                }
+                return Result { try Data(contentsOf: url) }
+            }.value
+            guard let self = self else { return }
+            self.loadingPackId = nil
+            switch outcome {
+            case .success(let data):
+                do {
+                    try self.loadNtm(data: data, name: fileName)
+                } catch {
+                    self.errorText = "内置主题校验失败: \(error.localizedDescription)"
+                    nbLog("内置主题校验失败: \(fileName) \(error.localizedDescription)", isError: true)
+                }
+            case .failure(let error):
+                self.errorText = "加载内置主题失败: \(error.localizedDescription)"
+                nbLog("加载内置主题失败: \(error.localizedDescription)", isError: true)
+            }
+        }
     }
 
     func clearNtm() {
@@ -235,6 +317,40 @@ struct ThemeView: View {
                             }
                         }
                     }
+                }
+
+                Section("内置主题（已打包进 App）") {
+                    ForEach(BundledTheme.all) { pack in
+                        Button {
+                            theme.loadBundled(pack)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "paintpalette.fill")
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pack.title).foregroundStyle(.primary)
+                                    Text(pack.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 6)
+                                if theme.loadingPackId == pack.id {
+                                    ProgressView()
+                                } else if theme.ntmName == pack.fileName {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                } else {
+                                    Text(pack.sizeText)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .disabled(theme.uploading || theme.loadingPackId != nil)
+                    }
+                    Text("点一下直接加载，不用去文件里找。加载后到下面点「上传主题」。更新同一套主题前先删掉车上的旧槽位。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("上传 .ntm 主题包") {

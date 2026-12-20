@@ -9,7 +9,7 @@
 | 设备 | BLE 扫描九号车辆（按车型码过滤）、连接、Encryption2 握手与认证、配对（按车把按键确认）、读取 DIS / TFT 版本 |
 | 车机 Wi-Fi | 通过 BLE 读车机 Wi-Fi 的 SSID / 密码 / IP / 端口（寄存器 0xE3 / 0xEB / 0xEF / 0xF3），一键加入（NEHotspotConfiguration）或复制后手动连接 |
 | 刷机 | 导入 D2X5 完整 4 分区 A/B 固件包 → 校验（D2X5 头、ZIP 内 4 分区 + 各自 MD5、BES 魔数）→ TCP 16868 IAP：BEGIN → 128B 分片（批量 ACK，断点续传）→ CRC32 → RESET |
-| 主题 | 通过 TCP 16869 MTH1 协议：读目录（8 槽位）、上传 `.ntm`（NTM1 校验 + 384B 分片 + commit）、激活、删除 |
+| 主题 | 通过 TCP 16869 MTH1 协议：读目录（8 槽位）、上传 `.ntm`（NTM1 校验 + 384B 分片 + commit）、激活、删除；内置 5 套主题包（EVA 战术蜂窝 / BMW iDrive 8 / KTM 赛道·大数字 / 鸣潮·爱弥斯 星海唱片·隧者装甲），点一下直接加载 |
 | 日志 | 全程日志，可复制 |
 
 ## 装到手机（没有 Mac 的做法）
@@ -36,7 +36,10 @@
 4. 认证成功后会自动读取 DIS / TFT 版本，并可以点「从车辆读取 Wi-Fi 信息」。
 5. 点「加入车机 Wi-Fi（一键连接）」；如果系统不给连（见下方说明），就复制 SSID / 密码到系统设置里手动连。
 6. 「刷机」页：固件已内置在 App 里（改版 mios-tft.bin + 原厂 2.5.15 回退包），点「内置固件」里对应按钮直接加载 → 填入 IP/端口（可用「从 BLE 读取的 Wi-Fi 信息填入」）→「测试连通」→「开始刷入」。也可以继续用「选择固件包」从文件里导入。
-7. 「主题」页：读目录 → 选择 `.ntm` → 上传（可勾选上传后立即激活）→ 可切换 / 删除槽位。
+7. 「主题」页：「内置主题」里点一套（不用选文件）→ 填车机 IP →「上传主题」（可勾选上传后立即激活）；也可以「选择 .ntm 文件」从文件导入 → 可切换 / 删除槽位。
+   - 内置主题：EVA 战术蜂窝、BMW iDrive 8、KTM 赛道 · 大数字（来自 `ampm801031-ux/ninebot-tft-miui-firmware`），鸣潮 · 爱弥斯 星海唱片 / 隧者装甲 v1.1.0（来自 `huoranxuanyuan/MiOS-NTM-Aemeath`）。
+   - 主题适配 `tft_2.5.15` / `mios-tft`；鸣潮两套 v1.1.0 需 MiOS v1.6.0 固件，1.5.0 固件请用 v1.0.0 主题。
+   - 重新上传新版主题不会自动覆盖正在启用的旧槽位，更新前先在主题列表里删掉旧槽位。
 
 ## 重要说明
 
@@ -60,6 +63,10 @@
 project.yml                     XcodeGen 工程描述
 .github/workflows/build-ipa.yml 云端构建无签名 ipa
 NinebotTFT/
+  Bundled/                      打包进 App 的资源（固件 bin + 主题 ntm）:
+    mios-tft.bin / Stock_TFT_2.5.15_FullAB_Rollback.bin
+    theme_eva_system01.ntm / theme_bmw_id8.ntm / theme_ktm_track_big.ntm
+    theme_aemeath_record.ntm / theme_aemeath_armor.ntm
   App.swift                     入口 + TabView
   DeviceView.swift              设备页
   FlashView.swift               刷机页 + FlashModel
