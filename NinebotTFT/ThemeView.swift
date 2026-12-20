@@ -92,7 +92,7 @@ final class ThemeModel: ObservableObject {
             switch outcome {
             case .success(let cat):
                 self.catalog = cat
-                self.statusText = "目录已读取（seq=\(cat.seq)，当前槽位 #\(cat.activeSlot)，上限 \(cat.maxThemeBytes) B）"
+                self.statusText = "目录已读取（\(cat.transport) 通道，seq=\(cat.seq)，当前槽位 #\(cat.activeSlot)，上限 \(cat.maxThemeBytes) B）"
                 nbLog("主题目录: active=\(cat.activeSlot), state=\(cat.activeState), seq=\(cat.seq)")
                 for s in cat.slots where s.used {
                     nbLog("  槽位 #\(s.slot): \(s.title) [\(s.slug)] \(s.size) B crc=\(String(format: "%08X", s.crc32))")

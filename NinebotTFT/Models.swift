@@ -32,6 +32,8 @@ struct ThemeCatalog: Equatable {
     let seq: UInt32
     let maxThemeBytes: Int
     let slots: [ThemeSlotInfo]
+    /// 本次读取用的通道标:UDP / TCP
+    let transport: String
 }
 
 struct ParsedNtm {
