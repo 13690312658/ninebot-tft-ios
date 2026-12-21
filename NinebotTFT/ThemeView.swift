@@ -17,8 +17,8 @@ struct BundledTheme: Identifiable {
         BundledTheme(
             id: "eva",
             title: "EVA 战术蜂窝",
-            subtitle: "黑蜂窝底纹 + 荧光橙绿描边，带红色氮气倒车动画",
-            sizeBytes: 440768,
+            subtitle: "v1.6.2 版：红色氮气倒车动画、来电/通话双态弹窗、NERV 音量 HUD",
+            sizeBytes: 439936,
             resource: "theme_eva_system01"
         ),
         BundledTheme(
