@@ -15,38 +15,45 @@ struct BundledTheme: Identifiable {
 
     static let all: [BundledTheme] = [
         BundledTheme(
+            id: "xiaomi_os",
+            title: "小米澎湃 OS · 光域",
+            subtitle: "v1.6.5 全量版主题包，上游置顶推荐（写入 /data 分区）",
+            sizeBytes: 833952,
+            resource: "theme_xiaomi_os"
+        ),
+        BundledTheme(
             id: "eva",
             title: "EVA 战术蜂窝",
-            subtitle: "v1.6.2 版：红色氮气倒车动画、来电/通话双态弹窗、NERV 音量 HUD",
-            sizeBytes: 439936,
+            subtitle: "v1.6.5 版：全屏主题管理、来电/通话双态弹窗、红色氮气倒车动画",
+            sizeBytes: 473620,
             resource: "theme_eva_system01"
         ),
         BundledTheme(
             id: "bmw",
             title: "BMW iDrive 8",
             subtitle: "宝马 iDrive 8 风格界面",
-            sizeBytes: 950664,
+            sizeBytes: 961528,
             resource: "theme_bmw_id8"
         ),
         BundledTheme(
             id: "ktm",
             title: "KTM 赛道 · 大数字",
             subtitle: "赛道风大号车速 + 自适应功率尺带",
-            sizeBytes: 482000,
+            sizeBytes: 495280,
             resource: "theme_ktm_track_big"
         ),
         BundledTheme(
             id: "aemeath_record",
             title: "鸣潮 · 爱弥斯（星海唱片）",
-            subtitle: "社区主题 v1.1.0，适配 MiOS v1.6.0（tft_2.5.15）",
-            sizeBytes: 989776,
+            subtitle: "社区主题 v1.2.0，适配 MiOS v1.6.5，新增氮气加速动效",
+            sizeBytes: 954636,
             resource: "theme_aemeath_record"
         ),
         BundledTheme(
             id: "aemeath_armor",
             title: "鸣潮 · 爱弥斯（隧者装甲）",
-            subtitle: "社区主题 v1.1.0，适配 MiOS v1.6.0（tft_2.5.15）",
-            sizeBytes: 1038472,
+            subtitle: "社区主题 v1.2.0，适配 MiOS v1.6.5，新增氮气加速动效",
+            sizeBytes: 1023564,
             resource: "theme_aemeath_armor"
         ),
     ]
