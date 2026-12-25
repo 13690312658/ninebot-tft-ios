@@ -1,0 +1,38 @@
+workflows:
+  ios-unsigned:
+    name: Build Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Build unsigned
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project NinebotTFT.xcodeproj \
+            -scheme NinebotTFT \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        script: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/NinebotTFT.app"
+          ls -la "$APP_PATH"
+          rm -rf Payload NinebotTFT-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -q NinebotTFT-unsigned.ipa Payload
+          ls -la NinebotTFT-unsigned.ipa
+    artifacts:
+      - NinebotTFT-unsigned.ipa
