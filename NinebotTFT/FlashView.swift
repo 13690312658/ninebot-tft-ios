@@ -136,7 +136,7 @@ struct FlashView: View {
                     Button {
                         loadBundled(name: "mios-tft")
                     } label: {
-                        Label("改版 TFT 固件 mios-tft.bin（v1.6.5 · 2.5.15）", systemImage: "internaldrive.fill")
+                        Label("改版 TFT 固件 mios-tft.bin（v1.7.0 · 2.5.15）", systemImage: "internaldrive.fill")
                     }
                     .disabled(flash.running)
 

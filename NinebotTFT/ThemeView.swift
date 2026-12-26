@@ -17,8 +17,8 @@ struct BundledTheme: Identifiable {
         BundledTheme(
             id: "xiaomi_os",
             title: "小米澎湃 OS · 光域",
-            subtitle: "v1.6.5 全量版主题包，上游置顶推荐（写入 /data 分区）",
-            sizeBytes: 833952,
+            subtitle: "v1.7.0 全量版：SU7 Ultra 赛道测速秒表、四栏功率/电压遥测、平均能耗",
+            sizeBytes: 868600,
             resource: "theme_xiaomi_os"
         ),
         BundledTheme(
