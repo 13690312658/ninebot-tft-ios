@@ -32,6 +32,8 @@ struct ContentView: View {
                 .tabItem { Label("刷机", systemImage: "square.and.arrow.down") }
             ThemeView()
                 .tabItem { Label("主题", systemImage: "paintpalette") }
+            AntBMSView()
+                .tabItem { Label("保护板", systemImage: "battery.75percent") }
             LogView()
                 .tabItem { Label("日志", systemImage: "text.alignleft") }
         }
