@@ -1,0 +1,82 @@
+name: Sync Upstream Bundled Assets
+
+# 把上游（安卓版 miosflasher 的固件/主题发布）同步进 iOS 版的 Bundled/。
+# 固件与主题是二进制文件，无法用文本方式提交，所以由这个工作流在云端
+# 按固定版本下载、校验 SHA-256 后提交回仓库，并触发 ipa 云编译。
+# 以后上游发新版：改下面的版本号与校验值，提交后手动 Run workflow 即可。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/sync-upstream.yml"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  FIRMWARE_REPO: ampm801031-ux/ninebot-tft-miui-firmware
+  FIRMWARE_TAG: v1.7.1
+  AEMEATH_REPO: huoranxuanyuan/MiOS-NTM-Aemeath
+  AEMEATH_TAG: v1.2.0
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify upstream assets
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/assets Bundled
+          base="https://github.com/${FIRMWARE_REPO}/releases/download/${FIRMWARE_TAG}"
+          curl -fsSL -o /tmp/assets/mios-tft.bin        "${base}/mios-tft_${FIRMWARE_TAG}.bin"
+          curl -fsSL -o /tmp/assets/theme_xiaomi_os.ntm "${base}/xiaomi_os.ntm"
+          curl -fsSL -o /tmp/assets/theme_eva_system01.ntm "${base}/eva_system01.ntm"
+          curl -fsSL -o /tmp/assets/theme_bmw_id8.ntm   "${base}/bmw_id8.ntm"
+          curl -fsSL -o /tmp/assets/theme_ktm_track_big.ntm "${base}/ktm_track_big.ntm"
+          raw="https://raw.githubusercontent.com/${AEMEATH_REPO}/${AEMEATH_TAG}/themes"
+          curl -fsSL -o /tmp/assets/theme_aemeath_record.ntm "${raw}/MiOS-NTM-Ameath-%E6%98%9F%E6%B5%B7%E5%94%B1%E7%89%87.ntm"
+          curl -fsSL -o /tmp/assets/theme_aemeath_armor.ntm  "${raw}/MiOS-NTM-Ameath-%E9%9A%A7%E8%80%85%E8%A3%85%E7%94%B2.ntm"
+          cd /tmp/assets
+          sha256sum -c <<'EOF'
+          d150fbf27ffccf94c002f0da34424456d1d4e997369b519f3092e631f6bf8eef  mios-tft.bin
+          d20ff38a8a3e098bbc0066a6718031218421d859d4eeade8c3e95005c401bf05  theme_xiaomi_os.ntm
+          e4f666bf547a337b6cd5f41b49931e2565b7b68d234b0590ca296d9dee9ba2ae  theme_eva_system01.ntm
+          ba476951b4cdb0fc5dbadf4d528b89354e91f66129dd672a3a47207de6c5fc71  theme_bmw_id8.ntm
+          422d723a6f079c358e5a325cbe1919559d1780c13b4090e8a6d898f03e87c565  theme_ktm_track_big.ntm
+          46b2be397505965094422bc71a174ff720346adf7cd3925bab517c4afe20df5a  theme_aemeath_record.ntm
+          ed55c897408b7218c55d236ee986ccf5e5f9eadd8ff930f920bcb7ad20581fc4  theme_aemeath_armor.ntm
+          EOF
+          ls -l
+
+      - name: Install into Bundled and commit
+        id: commit
+        run: |
+          set -euo pipefail
+          cp /tmp/assets/mios-tft.bin /tmp/assets/theme_*.ntm Bundled/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Bundled/
+          if git diff --cached --quiet; then
+            echo "Bundled assets already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "feat: 同步上游 ${FIRMWARE_TAG} 内置固件与主题（爱弥斯 ${AEMEATH_TAG}）"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger IPA build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-ipa.yml --ref main
