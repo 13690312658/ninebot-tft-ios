@@ -17,6 +17,7 @@ struct ContentView: View {
     @StateObject private var log = AppLog.shared
     @StateObject private var flash = FlashModel()
     @StateObject private var theme = ThemeModel()
+    @StateObject private var range = SmartRangeModel()
 
     init() {
         let appearance = UITabBarAppearance()
@@ -32,6 +33,8 @@ struct ContentView: View {
                 .tabItem { Label("刷机", systemImage: "square.and.arrow.down") }
             ThemeView()
                 .tabItem { Label("主题", systemImage: "paintpalette") }
+            SmartRangeView()
+                .tabItem { Label("续航", systemImage: "battery.75percent") }
             LogView()
                 .tabItem { Label("日志", systemImage: "text.alignleft") }
         }
@@ -39,5 +42,6 @@ struct ContentView: View {
         .environmentObject(log)
         .environmentObject(flash)
         .environmentObject(theme)
+        .environmentObject(range)
     }
 }
