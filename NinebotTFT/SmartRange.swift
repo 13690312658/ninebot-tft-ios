@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 智能续航 v2 状态（opcode 0x40 查询 / 0x41 写入的 32 字节回包 payload）
 struct SmartRangeStatus {
@@ -97,20 +98,22 @@ final class SmartRangeClient {
         return try SmartRangeClient.parseStatus(rsp)
     }
 
-    /// 写入容量 / 关闭 / 重置学习曲线（0x41）。
+    /// 写入容量 / 关闭 / 重置学习曲线（0x41），并做实测核对：
+    /// 先 0x40 记录写入前状态，0x41 后再 0x40 记录写入后状态，返回前后对比。
     /// capacityDeciAh 为 0.1Ah 整数（100~2500），0 = 关闭恢复原厂；
     /// reset=true 时 slot=1 重置学习曲线，offset 传当前已生效容量。
-    func configure(host: String, capacityDeciAh: Int, reset: Bool) throws -> SmartRangeStatus {
+    func configureWithCompare(host: String, capacityDeciAh: Int, reset: Bool) throws -> (before: SmartRangeStatus, after: SmartRangeStatus) {
         let session = try ThemeClient.Session(host: host, preferTcp: false)
         defer { session.close() }
+        nbLog("智能续航核对(前): \(session.label) 16869 opcode=0x40")
+        let before = try SmartRangeClient.parseStatus(try rpc(session, opcode: 0x40, slot: 0, offset: 0))
+        nbLog("智能续航写入前: capacityDah=\(before.capacityDah) state=\(before.state) dispRangeDkm=\(before.dispRangeDkm)")
         nbLog("智能续航写入: \(session.label) 16869 opcode=0x41 slot=\(reset ? 1 : 0) offset=\(capacityDeciAh)")
-        let rsp = try rpc(session, opcode: 0x41, slot: reset ? 1 : 0, offset: capacityDeciAh)
-        if let status = try? SmartRangeClient.parseStatus(rsp) {
-            return status
-        }
-        // 写入回包不带完整 payload 时，同一会话再查一次状态
-        let queryRsp = try rpc(session, opcode: 0x40, slot: 0, offset: 0)
-        return try SmartRangeClient.parseStatus(queryRsp)
+        _ = try rpc(session, opcode: 0x41, slot: reset ? 1 : 0, offset: capacityDeciAh)
+        nbLog("智能续航核对(后): \(session.label) 16869 opcode=0x40")
+        let after = try SmartRangeClient.parseStatus(try rpc(session, opcode: 0x40, slot: 0, offset: 0))
+        nbLog("智能续航写入后: capacityDah=\(after.capacityDah) state=\(after.state) dispRangeDkm=\(after.dispRangeDkm)")
+        return (before, after)
     }
 }
 
@@ -122,6 +125,7 @@ final class SmartRangeModel: ObservableObject {
     @Published var busy = false
     @Published var statusText = ""
     @Published var errorText: String?
+    @Published var compareText = ""
 
     func fillFromBLE(_ info: TftWifiInfo) {
         host = info.ip
@@ -166,6 +170,53 @@ final class SmartRangeModel: ObservableObject {
         }
     }
 
+    /// 写入类操作：自动 0x40(前) → 0x41 → 0x40(后)，生成可复制的对比文本
+    private func runCompare(_ label: String, operation: String, expectedDeciAh: Int?,
+                            _ work: @escaping (String) throws -> (before: SmartRangeStatus, after: SmartRangeStatus)) {
+        let h = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !h.isEmpty else {
+            errorText = "请先填写车机 IP"
+            return
+        }
+        busy = true
+        errorText = nil
+        statusText = label
+        Task { [weak self] in
+            let outcome: Result<(before: SmartRangeStatus, after: SmartRangeStatus), Error> =
+                await Task.detached(priority: .userInitiated) { () -> Result<(before: SmartRangeStatus, after: SmartRangeStatus), Error> in
+                    Result { try work(h) }
+                }.value
+            guard let self = self else { return }
+            self.busy = false
+            switch outcome {
+            case .success(let pair):
+                let b = pair.before
+                let a = pair.after
+                self.status = a
+                self.statusText = a.enabled
+                    ? "智能续航已启用（容量 \(String(format: "%.1f", Double(a.capacityDah) / 10.0)) Ah，\(a.stateText)）"
+                    : "智能续航未启用（原厂续航）"
+                var lines = [
+                    "智能续航 v2 实测核对（\(operation)）",
+                    "写入前(0x40): capacityDah=\(b.capacityDah) state=\(b.state) dispRangeDkm=\(b.dispRangeDkm)",
+                    "写入后(0x40): capacityDah=\(a.capacityDah) state=\(a.state) dispRangeDkm=\(a.dispRangeDkm)",
+                ]
+                if let expected = expectedDeciAh {
+                    lines.append("核对: capacityDah \(b.capacityDah)→\(a.capacityDah)（应为 \(expected)）"
+                        + "，state \(b.state)→\(a.state)"
+                        + "，dispRangeDkm \(b.dispRangeDkm)→\(a.dispRangeDkm)（\(a.dispRangeDkm != b.dispRangeDkm ? "有变化" : "无变化")）")
+                }
+                self.compareText = lines.joined(separator: "\n")
+                nbLog("智能续航对比: 前 capacityDah=\(b.capacityDah) state=\(b.state) dispRangeDkm=\(b.dispRangeDkm)；"
+                    + "后 capacityDah=\(a.capacityDah) state=\(a.state) dispRangeDkm=\(a.dispRangeDkm)")
+            case .failure(let error):
+                self.errorText = error.localizedDescription
+                self.statusText = ""
+                nbLog("智能续航操作失败: \(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
     func refresh() {
         run("正在查询智能续航状态...") { h in
             try SmartRangeClient().query(host: h)
@@ -177,14 +228,16 @@ final class SmartRangeModel: ObservableObject {
             errorText = "容量请填 10.0~250.0 Ah（最多一位小数），例如 53"
             return
         }
-        run("正在写入容量 \(String(format: "%.1f", Double(deci) / 10.0)) Ah...") { h in
-            try SmartRangeClient().configure(host: h, capacityDeciAh: deci, reset: false)
+        runCompare("正在写入容量 \(String(format: "%.1f", Double(deci) / 10.0)) Ah 并核对...",
+                   operation: "写入容量 \(deci) (0.1Ah)", expectedDeciAh: deci) { h in
+            try SmartRangeClient().configureWithCompare(host: h, capacityDeciAh: deci, reset: false)
         }
     }
 
     func disable() {
-        run("正在关闭智能续航...") { h in
-            try SmartRangeClient().configure(host: h, capacityDeciAh: 0, reset: false)
+        runCompare("正在关闭智能续航并核对...",
+                   operation: "关闭智能续航 (offset=0)", expectedDeciAh: 0) { h in
+            try SmartRangeClient().configureWithCompare(host: h, capacityDeciAh: 0, reset: false)
         }
     }
 
@@ -195,8 +248,9 @@ final class SmartRangeModel: ObservableObject {
             errorText = "重置前请先查询状态，或在容量框填 10.0~250.0 Ah"
             return
         }
-        run("正在重置学习曲线...") { h in
-            try SmartRangeClient().configure(host: h, capacityDeciAh: deci, reset: true)
+        runCompare("正在重置学习曲线并核对...",
+                   operation: "重置学习曲线 (slot=1, offset=\(deci))", expectedDeciAh: deci) { h in
+            try SmartRangeClient().configureWithCompare(host: h, capacityDeciAh: deci, reset: true)
         }
     }
 }
@@ -279,6 +333,20 @@ struct SmartRangeView: View {
                             row("环境温度", "\(s.ambientTempC) °C")
                         }
                         row("累计智能续航里程", "\(s.lifetimeKm) km")
+                    }
+                }
+
+                if !range.compareText.isEmpty {
+                    Section("写入前后对比（实测核对）") {
+                        Text(range.compareText)
+                            .font(.footnote.monospaced())
+                            .textSelection(.enabled)
+                        Button {
+                            UIPasteboard.general.string = range.compareText
+                            range.statusText = "对比结果已复制，可直接发给上游"
+                        } label: {
+                            Label("复制对比结果", systemImage: "doc.on.doc")
+                        }
                     }
                 }
             }
