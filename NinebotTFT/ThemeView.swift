@@ -17,15 +17,15 @@ struct BundledTheme: Identifiable {
         BundledTheme(
             id: "xiaomi_os",
             title: "小米澎湃 OS · 光域",
-            subtitle: "v1.7.0 全量版：SU7 Ultra 赛道测速秒表、四栏功率/电压遥测、平均能耗",
-            sizeBytes: 868600,
+            subtitle: "v1.7.1 全量版：智能续航 v2、跳过开机动画、SU7 Ultra 赛道测速",
+            sizeBytes: 869600,
             resource: "theme_xiaomi_os"
         ),
         BundledTheme(
             id: "eva",
             title: "EVA 战术蜂窝",
-            subtitle: "v1.6.5 版：全屏主题管理、来电/通话双态弹窗、红色氮气倒车动画",
-            sizeBytes: 473620,
+            subtitle: "v1.7.1 版：跳过开机动画适配、全屏主题管理、来电/通话双态弹窗",
+            sizeBytes: 474428,
             resource: "theme_eva_system01"
         ),
         BundledTheme(
